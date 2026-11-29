@@ -13,6 +13,33 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+func TestRoundTripUnknownEnumNumbers(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts MarshalOptions
+	}{
+		{"emit enum names", MarshalOptions{EmitEnumNames: true}},
+		{"protojson compatible", MarshalOptions{ProtoJSONCompat: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, status := range []testdata.Status{123, -7} {
+				original := &testdata.Person{Status: status}
+				data, err := tc.opts.Marshal(original)
+				if err != nil {
+					t.Fatalf("Marshal with status %d: %v", status, err)
+				}
+				var decoded testdata.Person
+				if err := (UnmarshalOptions{ProtoJSONCompat: tc.opts.ProtoJSONCompat}).Unmarshal(data, &decoded); err != nil {
+					t.Fatalf("Unmarshal status %d from %q: %v", status, data, err)
+				}
+				if !proto.Equal(original, &decoded) {
+					t.Errorf("status after round trip through %q = %d, want %d", data, decoded.Status, status)
+				}
+			}
+		})
+	}
+}
+
 func TestRoundTripInt64Precision(t *testing.T) {
 	original := &testdata.AllTypes{
 		Int64Field:  math.MaxInt64,

@@ -29,7 +29,8 @@ type MarshalOptions struct {
 	EncoderOptions []toon.EncoderOption
 
 	// EmitEnumNames emits the protobuf enum name as a string instead of the
-	// numeric value. When false (default), enums are emitted as numbers.
+	// numeric value when the name is known. Unknown enum numbers remain numeric.
+	// When false (default), all enums are emitted as numbers.
 	EmitEnumNames bool
 
 	// EmitDefaultValues causes fields set to their zero value to be emitted.
@@ -225,7 +226,6 @@ func (o MarshalOptions) marshalSingular(fd protoreflect.FieldDescriptor, v proto
 			if ev := fd.Enum().Values().ByNumber(v.Enum()); ev != nil {
 				return string(ev.Name()), nil
 			}
-			return "", nil
 		}
 		return int32(v.Enum()), nil
 	default:
