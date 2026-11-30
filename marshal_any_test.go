@@ -76,15 +76,11 @@ func TestMarshalAnySliceWithProto(t *testing.T) {
 	}
 	t.Logf("TOON:\n%s", string(b))
 
-	// Proto messages with uniform schemas are encoded in tabular form
-	if !strings.Contains(string(b), "[2]{name,age}:") {
-		t.Errorf("expected tabular form")
-	}
-	if !strings.Contains(string(b), "Alice,30") {
-		t.Errorf("expected Alice")
-	}
-	if !strings.Contains(string(b), "Bob,25") {
-		t.Errorf("expected Bob")
+	// Both column orders are valid. The rows must follow the header order.
+	switch string(b) {
+	case "[2]{name,age}:\n  Alice,30\n  Bob,25", "[2]{age,name}:\n  30,Alice\n  25,Bob":
+	default:
+		t.Errorf("expected a tabular array of both people, got:\n%s", b)
 	}
 }
 

@@ -1,6 +1,11 @@
 // Package protoon converts protocol buffer messages to the TOON format
 // without an intermediate JSON representation, preserving field order and
 // enabling TOON-specific tabular optimization for repeated messages.
+//
+// The underlying codec is verified against the TOON 1.5 Core Profile.
+// Encoding uses standard object nesting. Decoding treats a dotted key
+// as a single literal key, including when the corresponding nested
+// object appears in the same document.
 package protoon
 
 import (

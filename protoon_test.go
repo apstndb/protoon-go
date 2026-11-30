@@ -1,6 +1,7 @@
 package protoon
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,8 +70,12 @@ func TestMarshalCompany(t *testing.T) {
 	s := string(b)
 	t.Logf("TOON output:\n%s", s)
 
-	// Check that employees use tabular form (same schema objects in array)
-	if !strings.Contains(s, "employees[2]{name,age,active,status}:") {
+	// The tabular columns follow the first employee's protobuf reflection order.
+	_, header, hasTable := strings.Cut(s, "employees[2]{")
+	header, _, hasEnd := strings.Cut(header, "}:")
+	columns := strings.Split(header, ",")
+	slices.Sort(columns)
+	if !hasTable || !hasEnd || !slices.Equal(columns, []string{"active", "age", "name", "status"}) {
 		t.Errorf("expected tabular form for employees, got:\n%s", s)
 	}
 	if !strings.Contains(s, "name: Acme") {
