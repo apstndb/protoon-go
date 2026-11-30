@@ -2,6 +2,7 @@ package protoon
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,20 +47,33 @@ func TestRoundTripInt64Precision(t *testing.T) {
 		Uint64Field: math.MaxUint64,
 	}
 
-	b, err := MarshalOptions{ProtoJSONCompat: true}.Marshal(original)
-	if err != nil {
-		t.Fatalf("Marshal failed: %v", err)
-	}
-	t.Logf("TOON:\n%s", string(b))
+	for _, tc := range []struct {
+		name   string
+		compat bool
+	}{
+		{name: "default"},
+		{name: "protojson compatible", compat: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := (MarshalOptions{ProtoJSONCompat: tc.compat}).Marshal(original)
+			if err != nil {
+				t.Fatalf("Marshal failed: %v", err)
+			}
+			for _, want := range []string{`"9223372036854775807"`, `"18446744073709551615"`} {
+				if !strings.Contains(string(b), want) {
+					t.Errorf("Marshal() = %q, want quoted integer %s", b, want)
+				}
+			}
 
-	var decoded testdata.AllTypes
-	if err := (UnmarshalOptions{ProtoJSONCompat: true}).Unmarshal(b, &decoded); err != nil {
-		t.Fatalf("Unmarshal failed: %v", err)
-	}
-
-	if !proto.Equal(original, (&decoded)) {
-		t.Errorf("round-trip mismatch:\noriginal: %s\ndecoded:  %s",
-			protojson.Format(original), protojson.Format(&decoded))
+			var decoded testdata.AllTypes
+			if err := (UnmarshalOptions{ProtoJSONCompat: tc.compat}).Unmarshal(b, &decoded); err != nil {
+				t.Fatalf("Unmarshal failed: %v", err)
+			}
+			if !proto.Equal(original, &decoded) {
+				t.Errorf("round-trip mismatch:\noriginal: %s\ndecoded:  %s",
+					protojson.Format(original), protojson.Format(&decoded))
+			}
+		})
 	}
 }
 

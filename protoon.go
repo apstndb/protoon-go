@@ -1,6 +1,10 @@
-// Package protoon converts protocol buffer messages to the TOON format
-// without an intermediate JSON representation, preserving field order and
-// enabling TOON-specific tabular optimization for repeated messages.
+// Package protoon encodes protocol buffer messages as TOON without an
+// intermediate JSON representation.
+//
+// The encoder and decoder target TOON 4.4. Rewrite legacy [#N] array
+// headers and old row indentation for a list item's first tabular field
+// before decoding those documents. Output can use nested and keyed
+// tabular forms, which require a reader that supports them.
 package protoon
 
 import (

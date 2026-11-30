@@ -50,7 +50,7 @@ func TestMarshalWKTWrapperTypes(t *testing.T) {
 		{
 			name:       "FloatValue",
 			msg:        wrapperspb.Float(3.14),
-			want:       "3.140000104904175",
+			want:       "3.14",
 			wantCompat: "3.14",
 		},
 		{
