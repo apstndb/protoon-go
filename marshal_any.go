@@ -32,7 +32,7 @@ func (o MarshalOptions) MarshalAny(v any, opts ...MarshalOption) ([]byte, error)
 	if obj, ok := normalized.(toon.Object); ok && obj.IsEmpty() {
 		return []byte("{}"), nil
 	}
-	return toon.Marshal(normalized, o.EncoderOptions...)
+	return marshalTOON(normalized, o.EncoderOptions)
 }
 
 func (o MarshalOptions) marshalAnyValue(v any) (any, error) {

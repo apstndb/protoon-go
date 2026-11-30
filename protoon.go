@@ -2,7 +2,7 @@
 // without an intermediate JSON representation, preserving field order and
 // enabling TOON-specific tabular optimization for repeated messages.
 //
-// The underlying codec is verified against the TOON 1.5 Core Profile.
+// TOON 2.0 uses [N] array lengths. Decoding rejects legacy [#N] headers.
 // Encoding uses standard object nesting. Decoding treats a dotted key
 // as a single literal key, including when the corresponding nested
 // object appears in the same document.
@@ -30,7 +30,8 @@ import (
 
 // MarshalOptions configures how a proto.Message is converted to TOON.
 type MarshalOptions struct {
-	// EncoderOptions are forwarded to the toon encoder.
+	// EncoderOptions are forwarded to the toon encoder. Array lengths always
+	// use TOON 2.0 syntax, even if the old length-marker option is supplied.
 	EncoderOptions []toon.EncoderOption
 
 	// EmitEnumNames emits the protobuf enum name as a string instead of the
@@ -88,7 +89,7 @@ func (o MarshalOptions) Marshal(m proto.Message) ([]byte, error) {
 	if obj, ok := v.(toon.Object); ok && obj.IsEmpty() {
 		return []byte("{}"), nil
 	}
-	return toon.Marshal(v, o.EncoderOptions...)
+	return marshalTOON(v, o.EncoderOptions)
 }
 
 func formatProtoJSONTimestamp(t time.Time) string {

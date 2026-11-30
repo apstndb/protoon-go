@@ -1,6 +1,7 @@
 package protoon
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 
@@ -20,6 +21,9 @@ type UnmarshalOptions struct {
 func (o UnmarshalOptions) Unmarshal(data []byte, m proto.Message) error {
 	if len(data) == 0 {
 		return nil
+	}
+	if bytes.Contains(data, []byte("[#")) && legacyArrayLengthHeader.Match(data) {
+		return fmt.Errorf("protoon: toon unmarshal: legacy array length marker [#N]; use [N]")
 	}
 
 	// Decode TOON into a Go value.

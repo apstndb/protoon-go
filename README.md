@@ -62,9 +62,9 @@ b, err := protoon.MarshalOptions{EmitEnumNames: true}.Marshal(msg)
 // Emit default/zero values so repeated messages stay in tabular form
 b, err := protoon.MarshalOptions{EmitDefaultValues: true}.Marshal(msg)
 
-// Forward toon encoder options (indent, length markers, etc.)
+// Forward TOON encoder options, such as the array delimiter.
 b, err := protoon.MarshalOptions{
-    EncoderOptions: []toon.EncoderOption{toon.WithLengthMarkers(true)},
+    EncoderOptions: []toon.EncoderOption{toon.WithArrayDelimiter(toon.DelimiterPipe)},
 }.Marshal(msg)
 ```
 
