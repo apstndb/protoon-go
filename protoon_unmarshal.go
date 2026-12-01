@@ -1,6 +1,7 @@
 package protoon
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 
@@ -17,16 +18,22 @@ type UnmarshalOptions struct {
 }
 
 // Unmarshal parses a TOON document and populates the given proto.Message.
+// An empty document and the legacy root spelling {} both decode as an empty
+// object. A quoted "{}" still decodes as a string.
 // Supply 64-bit integers outside the IEEE 754 safe integer range as quoted
 // decimal strings. Bare values in this range return an error.
 func (o UnmarshalOptions) Unmarshal(data []byte, m proto.Message) error {
-	if len(data) == 0 {
+	// Preserve the zero-length no-op when there is no mutable destination.
+	if len(data) == 0 && (m == nil || !m.ProtoReflect().IsValid()) {
 		return nil
 	}
 
 	// Decode TOON into a Go value.
 	var v any
-	if err := toon.Unmarshal(data, &v); err != nil {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("{}")) {
+		// Marshal emits this spelling for empty protobuf messages.
+		v = map[string]any{}
+	} else if err := toon.Unmarshal(data, &v); err != nil {
 		return fmt.Errorf("protoon: toon unmarshal: %w", err)
 	}
 
