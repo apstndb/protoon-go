@@ -1,6 +1,5 @@
-// Package protoon converts protocol buffer messages to the TOON format
-// without an intermediate JSON representation, preserving field order and
-// enabling TOON-specific tabular optimization for repeated messages.
+// Package protoon encodes protocol buffer messages as TOON without an
+// intermediate JSON representation.
 package protoon
 
 import (

@@ -74,7 +74,9 @@ b, err := protoon.MarshalOptions{
 2. Each field value is mapped to plain Go values (`string`, `int64`, `float64`, `bool`, `[]any`, `map[string]any`, or `toon.Object`).
 3. The resulting structure is passed to `toon.Marshal`, which applies TOON-specific optimizations such as tabular arrays.
 
-Because there is no JSON intermediate step, field ordering from the proto descriptor is preserved and numeric precision is maintained for `int64`/`uint64` values (which JSON cannot represent exactly).
+The default field order follows protobuf reflection. `EmitDefaultValues` visits
+fields in descriptor order. Integers outside the IEEE 754 safe integer range
+are encoded as quoted decimal strings to preserve precision.
 
 ## License
 
