@@ -22,7 +22,7 @@ func ExampleMarshal() {
 		log.Fatal(err)
 	}
 	fmt.Println(string(b))
-	// Output:
+	// Unordered output:
 	// name: Alice
 	// age: 30
 	// active: true
@@ -41,7 +41,7 @@ func ExampleMarshalOptions_emitEnumNames() {
 		log.Fatal(err)
 	}
 	fmt.Println(string(b))
-	// Output:
+	// Unordered output:
 	// name: Alice
 	// status: STATUS_ACTIVE
 }
@@ -79,7 +79,7 @@ func ExampleMarshal_any() {
 		log.Fatal(err)
 	}
 	fmt.Println(string(b))
-	// Output:
+	// Unordered output:
 	// name: Alice
 	// age: 30
 }

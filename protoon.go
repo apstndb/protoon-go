@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/toon-format/toon-go"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -171,7 +172,7 @@ func (o MarshalOptions) shouldEmitDefaults(md protoreflect.MessageDescriptor) bo
 
 func (o MarshalOptions) fieldName(fd protoreflect.FieldDescriptor) string {
 	if o.ProtoJSONCompat {
-		return jsonCamelCase(string(fd.Name()))
+		return fd.JSONName()
 	}
 	return string(fd.Name())
 }
@@ -306,11 +307,16 @@ func (o MarshalOptions) marshalWKT(pm protoreflect.Message) (any, bool, error) {
 		}
 		return lv, true, nil
 	case "google.protobuf.FieldMask":
-		fm := pm.Interface().(*fieldmaskpb.FieldMask)
 		if o.ProtoJSONCompat {
-			return formatProtoJSONFieldMask(fm), true, nil
+			encoded, err := protojson.Marshal(pm.Interface())
+			if err != nil {
+				return nil, true, err
+			}
+			var mask string
+			err = json.Unmarshal(encoded, &mask)
+			return mask, true, err
 		}
-		return fm.GetPaths(), true, nil
+		return pm.Interface().(*fieldmaskpb.FieldMask).GetPaths(), true, nil
 	case "google.protobuf.Any":
 		v, err := o.marshalAny(pm)
 		return v, true, err
@@ -369,35 +375,6 @@ func formatProtoJSONDuration(d *durationpb.Duration) string {
 	x = strings.TrimSuffix(x, "000")
 	x = strings.TrimSuffix(x, ".000")
 	return x + "s"
-}
-
-func formatProtoJSONFieldMask(fm *fieldmaskpb.FieldMask) string {
-	paths := fm.GetPaths()
-	cc := make([]string, len(paths))
-	for i, p := range paths {
-		cc[i] = jsonCamelCase(p)
-	}
-	return strings.Join(cc, ",")
-}
-
-// jsonCamelCase converts a snake_case identifier to a lowerCamelCase identifier,
-// matching the behavior of google.golang.org/protobuf/internal/strs.JSONCamelCase.
-func jsonCamelCase(s string) string {
-	var b []byte
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c == '_' && i+1 < len(s) {
-			i++
-			if s[i] >= 'a' && s[i] <= 'z' {
-				b = append(b, s[i]-'a'+'A')
-			} else {
-				b = append(b, s[i])
-			}
-		} else {
-			b = append(b, c)
-		}
-	}
-	return string(b)
 }
 
 func (o MarshalOptions) marshalStruct(pm protoreflect.Message) (map[string]any, error) {
