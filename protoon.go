@@ -1,5 +1,4 @@
-// Package protoon encodes protocol buffer messages as TOON without an
-// intermediate JSON representation.
+// Package protoon encodes protocol buffer messages as TOON.
 package protoon
 
 import (
