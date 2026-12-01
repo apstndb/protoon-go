@@ -9,8 +9,11 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
+	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 func TestRoundTripUnknownEnumNumbers(t *testing.T) {
@@ -110,23 +113,51 @@ func TestRoundTripFieldMask(t *testing.T) {
 }
 
 func TestRoundTripEmptyMessage(t *testing.T) {
-	original := &testdata.Person{
-		Name: "test",
+	for _, mode := range []struct {
+		name   string
+		compat bool
+	}{
+		{name: "default"},
+		{name: "protojson compatible", compat: true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				name string
+				msg  proto.Message
+			}{
+				{"empty well-known type", &emptypb.Empty{}},
+				{"ordinary message", &testdata.Person{}},
+				{"empty Struct", &structpb.Struct{}},
+				{"empty object in Value", structpb.NewStructValue(&structpb.Struct{})},
+				{"braces in StringValue", wrapperspb.String("{}")},
+				{"braces in Value", structpb.NewStringValue("{}")},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					encoded, err := (MarshalOptions{ProtoJSONCompat: mode.compat}).Marshal(tc.msg)
+					if err != nil {
+						t.Fatal(err)
+					}
+					dst := tc.msg.ProtoReflect().New().Interface()
+					if err := (UnmarshalOptions{ProtoJSONCompat: mode.compat}).Unmarshal(encoded, dst); err != nil {
+						t.Fatalf("Unmarshal(%q): %v", encoded, err)
+					}
+					if !proto.Equal(tc.msg, dst) {
+						t.Errorf("round trip via %q: got %v, want %v", encoded, dst, tc.msg)
+					}
+				})
+			}
+		})
 	}
+}
 
-	b, err := MarshalOptions{ProtoJSONCompat: true}.Marshal(original)
-	if err != nil {
-		t.Fatalf("Marshal failed: %v", err)
-	}
-	t.Logf("TOON:\n%s", string(b))
-
-	var decoded testdata.Person
-	if err := (UnmarshalOptions{ProtoJSONCompat: true}).Unmarshal(b, &decoded); err != nil {
-		t.Fatalf("Unmarshal failed: %v", err)
-	}
-
-	if !proto.Equal(original, (&decoded)) {
-		t.Errorf("round-trip mismatch:\noriginal: %s\ndecoded:  %s",
-			protojson.Format(original), protojson.Format(&decoded))
+func TestUnmarshalEmptyObjectClearsDestination(t *testing.T) {
+	for _, input := range [][]byte{nil, []byte(" \n"), []byte("{}"), []byte(" \n{}\n")} {
+		dst := &testdata.Person{Name: "previous"}
+		if err := (UnmarshalOptions{}).Unmarshal(input, dst); err != nil {
+			t.Fatalf("Unmarshal(%q): %v", input, err)
+		}
+		if dst.Name != "" {
+			t.Errorf("Unmarshal(%q) left Name = %q", input, dst.Name)
+		}
 	}
 }
