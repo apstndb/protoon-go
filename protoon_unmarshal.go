@@ -23,6 +23,11 @@ type UnmarshalOptions struct {
 // Supply 64-bit integers outside the IEEE 754 safe integer range as quoted
 // decimal strings. Bare values in this range return an error.
 func (o UnmarshalOptions) Unmarshal(data []byte, m proto.Message) error {
+	// Preserve the zero-length no-op when there is no mutable destination.
+	if len(data) == 0 && (m == nil || !m.ProtoReflect().IsValid()) {
+		return nil
+	}
+
 	// Decode TOON into a Go value.
 	var v any
 	if bytes.Equal(bytes.TrimSpace(data), []byte("{}")) {

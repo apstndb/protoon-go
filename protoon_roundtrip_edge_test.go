@@ -161,3 +161,11 @@ func TestUnmarshalEmptyObjectClearsDestination(t *testing.T) {
 		}
 	}
 }
+
+func TestUnmarshalEmptyInputWithoutDestination(t *testing.T) {
+	for _, dst := range []proto.Message{nil, (*emptypb.Empty)(nil)} {
+		if err := (UnmarshalOptions{}).Unmarshal(nil, dst); err != nil {
+			t.Errorf("Unmarshal(nil, %T): %v", dst, err)
+		}
+	}
+}
