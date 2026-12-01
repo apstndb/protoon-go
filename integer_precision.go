@@ -38,14 +38,21 @@ func checkTOONIntegerPrecision(value any, desc protoreflect.MessageDescriptor) e
 
 func checkTOONMessageFields(obj map[string]any, desc protoreflect.MessageDescriptor) error {
 	for name, value := range obj {
-		field := desc.Fields().ByJSONName(name)
-		if field == nil {
-			field = desc.Fields().ByTextName(name)
-		}
-		if field == nil && strings.HasPrefix(name, "[") && strings.HasSuffix(name, "]") {
+		var field protoreflect.FieldDescriptor
+		if strings.HasPrefix(name, "[") && strings.HasSuffix(name, "]") {
+			// ProtoJSON reserves bracketed names for extensions, even if
+			// an ordinary field happens to declare the same JSON name.
 			ext, err := protoregistry.GlobalTypes.FindExtensionByName(protoreflect.FullName(name[1 : len(name)-1]))
-			if err == nil && ext.TypeDescriptor().ContainingMessage().FullName() == desc.FullName() {
-				field = ext.TypeDescriptor()
+			if err == nil {
+				candidate := ext.TypeDescriptor()
+				if desc.ExtensionRanges().Has(candidate.Number()) && candidate.ContainingMessage().FullName() == desc.FullName() {
+					field = candidate
+				}
+			}
+		} else {
+			field = desc.Fields().ByJSONName(name)
+			if field == nil {
+				field = desc.Fields().ByTextName(name)
 			}
 		}
 		if field != nil {

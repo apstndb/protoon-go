@@ -7,6 +7,8 @@ import (
 	"github.com/apstndb/protoon-go/testdata"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -77,5 +79,61 @@ func TestUnsafeIntegersInCollections(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "use a quoted decimal string") {
 			t.Errorf("Unmarshal(%q) = %v, want safe range error", doc, err)
 		}
+	}
+}
+
+func TestBracketedAliasAndExtensionPrecedence(t *testing.T) {
+	doubleType := descriptorpb.FieldDescriptorProto_TYPE_DOUBLE
+	integerType := descriptorpb.FieldDescriptorProto_TYPE_INT64
+	const signedName = "[protoon.precisiontest.precise_extension]"
+	const doubleName = "[protoon.precisiontest.double_extension]"
+	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
+		Name:    proto.String("local_precedence_probe.proto"),
+		Package: proto.String("protoon.precisiontest"),
+		Syntax:  proto.String("proto2"),
+		MessageType: []*descriptorpb.DescriptorProto{{
+			Name: proto.String("Container"),
+			ExtensionRange: []*descriptorpb.DescriptorProto_ExtensionRange{{
+				Start: proto.Int32(100), End: proto.Int32(102),
+			}},
+			Field: []*descriptorpb.FieldDescriptorProto{
+				{Name: proto.String("double_alias"), Number: proto.Int32(1), Type: &doubleType, JsonName: proto.String(signedName)},
+				{Name: proto.String("integer_alias"), Number: proto.Int32(2), Type: &integerType, JsonName: proto.String(doubleName)},
+			},
+		}},
+		Extension: []*descriptorpb.FieldDescriptorProto{
+			{Name: proto.String("precise_extension"), Number: proto.Int32(100), Type: &integerType, Extendee: proto.String(".protoon.precisiontest.Container")},
+			{Name: proto.String("double_extension"), Number: proto.Int32(101), Type: &doubleType, Extendee: proto.String(".protoon.precisiontest.Container")},
+		},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registered []protoreflect.ExtensionType
+	for i := 0; i < file.Extensions().Len(); i++ {
+		field := file.Extensions().Get(i)
+		// Go may execute a test more than once in the same process with -count.
+		extension, err := protoregistry.GlobalTypes.FindExtensionByName(field.FullName())
+		if err == protoregistry.NotFound {
+			extension = dynamicpb.NewExtensionType(field)
+			if err := protoregistry.GlobalTypes.RegisterExtension(extension); err != nil {
+				t.Fatal(err)
+			}
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		registered = append(registered, extension)
+	}
+	desc := registered[0].TypeDescriptor().ContainingMessage()
+	decode := UnmarshalOptions{}
+	out := dynamicpb.NewMessage(desc)
+	err = decode.Unmarshal([]byte(`"`+signedName+`": 9007199254740993`), out)
+	if err == nil || !strings.Contains(err.Error(), "use a quoted decimal string") {
+		t.Errorf("bare integer ext accepted: %v, %v", out, err)
+	}
+	out = dynamicpb.NewMessage(desc)
+	err = decode.Unmarshal([]byte(`"`+doubleName+`": 9007199254740992`), out)
+	if err != nil || !proto.HasExtension(out, registered[1]) {
+		t.Errorf("safe float ext rejected: %v, %v", out, err)
 	}
 }
