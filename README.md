@@ -1,6 +1,6 @@
 # protoon-go
 
-**ProtoJSON for [TOON](https://github.com/toon-format/spec)** — a Go package that converts protocol buffer messages to the TOON format.
+**ProtoJSON for [TOON v4.4](https://github.com/toon-format/spec/blob/v4.4.0/SPEC.md)** — a Go package that converts protocol buffer messages to the TOON format.
 
 > **proto + toon = protoon**
 
@@ -62,9 +62,9 @@ b, err := protoon.MarshalOptions{EmitEnumNames: true}.Marshal(msg)
 // Emit default/zero values so repeated messages stay in tabular form
 b, err := protoon.MarshalOptions{EmitDefaultValues: true}.Marshal(msg)
 
-// Forward toon encoder options (indent, length markers, etc.)
+// Forward TOON encoder options, such as the array delimiter.
 b, err := protoon.MarshalOptions{
-    EncoderOptions: []toon.EncoderOption{toon.WithLengthMarkers(true)},
+    EncoderOptions: []toon.EncoderOption{toon.WithDelimiter(toon.DelimiterPipe)},
 }.Marshal(msg)
 ```
 

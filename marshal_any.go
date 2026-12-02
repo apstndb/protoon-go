@@ -16,7 +16,8 @@ func MarshalAny(v any, opts ...MarshalOption) ([]byte, error) {
 	return MarshalOptions{}.MarshalAny(v, opts...)
 }
 
-// MarshalAny converts any Go value to TOON.
+// MarshalAny converts any Go value to TOON. An empty root object is encoded
+// as an empty document.
 func (o MarshalOptions) MarshalAny(v any, opts ...MarshalOption) ([]byte, error) {
 	for _, opt := range opts {
 		opt(&o)
@@ -28,9 +29,6 @@ func (o MarshalOptions) MarshalAny(v any, opts ...MarshalOption) ([]byte, error)
 	normalized, err := o.marshalAnyValue(v)
 	if err != nil {
 		return nil, err
-	}
-	if obj, ok := normalized.(toon.Object); ok && obj.IsEmpty() {
-		return []byte("{}"), nil
 	}
 	return toon.Marshal(normalized, o.EncoderOptions...)
 }

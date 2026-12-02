@@ -1,4 +1,14 @@
 // Package protoon encodes protocol buffer messages as TOON.
+//
+// The encoder and decoder target TOON 4.4. Before decoding older documents,
+// rewrite legacy [#N] array headers and the old row indentation for a list
+// item's first tabular field. Quote legacy string values that start a line
+// with #, including root strings and first tabular cells. Quote root strings
+// that start with U+FEFF. TOON 4.4 interprets those prefixes as a comment
+// marker and a byte order mark, respectively.
+//
+// Output can use nested and keyed tabular forms, which require a reader that
+// supports them.
 package protoon
 
 import (
@@ -62,7 +72,8 @@ func Marshal(m proto.Message) ([]byte, error) {
 	return MarshalOptions{}.Marshal(m)
 }
 
-// Marshal converts a proto.Message to TOON.
+// Marshal converts a proto.Message to TOON. An empty root object is encoded
+// as an empty document.
 func (o MarshalOptions) Marshal(m proto.Message) ([]byte, error) {
 	if m == nil {
 		return nil, nil
@@ -76,11 +87,6 @@ func (o MarshalOptions) Marshal(m proto.Message) ([]byte, error) {
 	v, err := o.marshalMessage(m.ProtoReflect())
 	if err != nil {
 		return nil, err
-	}
-	// toon-go emits an empty string for a root-level empty object,
-	// but protojson represents google.protobuf.Empty as {}.
-	if obj, ok := v.(toon.Object); ok && obj.IsEmpty() {
-		return []byte("{}"), nil
 	}
 	return toon.Marshal(v, o.EncoderOptions...)
 }

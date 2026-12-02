@@ -2,6 +2,7 @@ package protoon
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,20 +50,33 @@ func TestRoundTripInt64Precision(t *testing.T) {
 		Uint64Field: math.MaxUint64,
 	}
 
-	b, err := MarshalOptions{ProtoJSONCompat: true}.Marshal(original)
-	if err != nil {
-		t.Fatalf("Marshal failed: %v", err)
-	}
-	t.Logf("TOON:\n%s", string(b))
+	for _, tc := range []struct {
+		name   string
+		compat bool
+	}{
+		{name: "default"},
+		{name: "protojson compatible", compat: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := (MarshalOptions{ProtoJSONCompat: tc.compat}).Marshal(original)
+			if err != nil {
+				t.Fatalf("Marshal failed: %v", err)
+			}
+			for _, want := range []string{`"9223372036854775807"`, `"18446744073709551615"`} {
+				if !strings.Contains(string(b), want) {
+					t.Errorf("Marshal() = %q, want quoted integer %s", b, want)
+				}
+			}
 
-	var decoded testdata.AllTypes
-	if err := (UnmarshalOptions{ProtoJSONCompat: true}).Unmarshal(b, &decoded); err != nil {
-		t.Fatalf("Unmarshal failed: %v", err)
-	}
-
-	if !proto.Equal(original, (&decoded)) {
-		t.Errorf("round-trip mismatch:\noriginal: %s\ndecoded:  %s",
-			protojson.Format(original), protojson.Format(&decoded))
+			var decoded testdata.AllTypes
+			if err := (UnmarshalOptions{ProtoJSONCompat: tc.compat}).Unmarshal(b, &decoded); err != nil {
+				t.Fatalf("Unmarshal failed: %v", err)
+			}
+			if !proto.Equal(original, &decoded) {
+				t.Errorf("round-trip mismatch:\noriginal: %s\ndecoded:  %s",
+					protojson.Format(original), protojson.Format(&decoded))
+			}
+		})
 	}
 }
 
@@ -124,18 +138,27 @@ func TestRoundTripEmptyMessage(t *testing.T) {
 			for _, tc := range []struct {
 				name string
 				msg  proto.Message
+				want string
 			}{
-				{"empty well-known type", &emptypb.Empty{}},
-				{"ordinary message", &testdata.Person{}},
-				{"empty Struct", &structpb.Struct{}},
-				{"empty object in Value", structpb.NewStructValue(&structpb.Struct{})},
-				{"braces in StringValue", wrapperspb.String("{}")},
-				{"braces in Value", structpb.NewStringValue("{}")},
+				{"empty well-known type", &emptypb.Empty{}, ""},
+				{"ordinary message", &testdata.Person{}, ""},
+				{"empty Struct", &structpb.Struct{}, ""},
+				{"empty object in Value", structpb.NewStructValue(&structpb.Struct{}), ""},
+				{"braces in StringValue", wrapperspb.String("{}"), `"{}"`},
+				{"braces in Value", structpb.NewStringValue("{}"), `"{}"`},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
-					encoded, err := (MarshalOptions{ProtoJSONCompat: mode.compat}).Marshal(tc.msg)
+					opts := MarshalOptions{ProtoJSONCompat: mode.compat}
+					encoded, err := opts.Marshal(tc.msg)
 					if err != nil {
 						t.Fatal(err)
+					}
+					if string(encoded) != tc.want {
+						t.Errorf("Marshal() = %q, want %q", encoded, tc.want)
+					}
+					encodedAny, err := opts.MarshalAny(tc.msg)
+					if err != nil || string(encodedAny) != tc.want {
+						t.Errorf("MarshalAny() = %q, %v, want %q", encodedAny, err, tc.want)
 					}
 					dst := tc.msg.ProtoReflect().New().Interface()
 					if err := (UnmarshalOptions{ProtoJSONCompat: mode.compat}).Unmarshal(encoded, dst); err != nil {
@@ -151,7 +174,7 @@ func TestRoundTripEmptyMessage(t *testing.T) {
 }
 
 func TestUnmarshalEmptyObjectClearsDestination(t *testing.T) {
-	for _, input := range [][]byte{nil, []byte(" \n"), []byte("{}"), []byte(" \n{}\n")} {
+	for _, input := range [][]byte{nil, []byte(" \n"), []byte("# comment\n\n  # indented comment\n"), []byte("{}"), []byte(" \n{}\n")} {
 		dst := &testdata.Person{Name: "previous"}
 		if err := (UnmarshalOptions{}).Unmarshal(input, dst); err != nil {
 			t.Fatalf("Unmarshal(%q): %v", input, err)
