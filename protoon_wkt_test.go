@@ -15,9 +15,9 @@ import (
 
 func TestMarshalWKTWrapperTypes(t *testing.T) {
 	tests := []struct {
-		name     string
-		msg      proto.Message
-		want     string
+		name       string
+		msg        proto.Message
+		want       string
 		wantCompat string
 	}{
 		{
@@ -31,9 +31,9 @@ func TestMarshalWKTWrapperTypes(t *testing.T) {
 			want: "42",
 		},
 		{
-			name: "Int64Value",
-			msg:  wrapperspb.Int64(42),
-			want: "42",
+			name:       "Int64Value",
+			msg:        wrapperspb.Int64(42),
+			want:       "42",
 			wantCompat: `"42"`,
 		},
 		{
@@ -42,9 +42,9 @@ func TestMarshalWKTWrapperTypes(t *testing.T) {
 			want: "42",
 		},
 		{
-			name: "UInt64Value",
-			msg:  wrapperspb.UInt64(42),
-			want: "42",
+			name:       "UInt64Value",
+			msg:        wrapperspb.UInt64(42),
+			want:       "42",
 			wantCompat: `"42"`,
 		},
 		{
@@ -100,8 +100,8 @@ func TestMarshalWKTEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal failed: %v", err)
 	}
-	if string(b) != "{}" {
-		t.Errorf("Marshal(Empty) = %q, want %q", string(b), "{}")
+	if len(b) != 0 {
+		t.Errorf("Marshal(Empty) = %q, want an empty document", b)
 	}
 }
 

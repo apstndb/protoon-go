@@ -9,12 +9,59 @@ import (
 	"github.com/toon-format/toon-go"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/dynamicpb"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+func TestProtoJSONCompatDescriptorNames(t *testing.T) {
+	fieldType := descriptorpb.FieldDescriptorProto_TYPE_STRING
+	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
+		Name: proto.String("names.proto"), Syntax: proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{{
+			Name: proto.String("Names"),
+			Field: []*descriptorpb.FieldDescriptorProto{
+				{Name: proto.String("proto_name"), JsonName: proto.String("wireName"), Number: proto.Int32(1), Type: &fieldType},
+				{Name: proto.String("foo__bar"), Number: proto.Int32(2), Type: &fieldType},
+			},
+		}},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	desc := file.Messages().Get(0)
+	msg := dynamicpb.NewMessage(desc)
+	msg.Set(desc.Fields().Get(0), protoreflect.ValueOfString("Ada"))
+	msg.Set(desc.Fields().Get(1), protoreflect.ValueOfString("Grace"))
+	encoded, err := (MarshalOptions{ProtoJSONCompat: true}).Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertJSONEqual(t, toJSON(t, protojsonBytes(t, msg)), toJSON(t, encoded))
+	got := dynamicpb.NewMessage(desc)
+	if err := (UnmarshalOptions{ProtoJSONCompat: true}).Unmarshal(encoded, got); err != nil || !proto.Equal(msg, got) {
+		t.Fatalf("round-trip got %v, %v, want %v", got, err, msg)
+	}
+}
+
+func TestProtoJSONCompatRejectsIrreversibleFieldMaskPaths(t *testing.T) {
+	mask := &fieldmaskpb.FieldMask{Paths: []string{"foo__bar"}}
+	if expected, err := protojson.Marshal(mask); err == nil {
+		t.Fatalf("ProtoJSON accepted fixture: %q", expected)
+	}
+	if b, err := (MarshalOptions{ProtoJSONCompat: true}).Marshal(mask); err == nil {
+		t.Fatalf("compat mode accepted irreversible path: %q", b)
+	}
+	if b, err := Marshal(mask); err != nil {
+		t.Fatalf("default Marshal(%q): %v", b, err)
+	}
+}
 
 func toJSON(t *testing.T, data []byte) any {
 	t.Helper()
