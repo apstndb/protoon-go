@@ -1,9 +1,14 @@
 // Package protoon encodes protocol buffer messages as TOON.
 //
-// The encoder and decoder target TOON 4.4. Rewrite legacy [#N] array
-// headers and old row indentation for a list item's first tabular field
-// before decoding those documents. Output can use nested and keyed
-// tabular forms, which require a reader that supports them.
+// The encoder and decoder target TOON 4.4. Before decoding older documents,
+// rewrite legacy [#N] array headers and the old row indentation for a list
+// item's first tabular field. Quote legacy string values that start a line
+// with #, including root strings and first tabular cells. Quote root strings
+// that start with U+FEFF. TOON 4.4 interprets those prefixes as a comment
+// marker and a byte order mark, respectively.
+//
+// Output can use nested and keyed tabular forms, which require a reader that
+// supports them.
 package protoon
 
 import (
